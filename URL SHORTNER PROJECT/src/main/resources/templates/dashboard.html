@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Dashboard')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="py-4">
+    <div class="container">
+        <!-- Header -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+            <div>
+                <h1 class="h3 fw-bold mb-1">Dashboard</h1>
+                <p class="text-muted small mb-0">Create, protect, share, and analyze your shortened links.</p>
+            </div>
+            <div>
+                <span th:if="${safeBrowsingConfigured}" class="badge text-bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                    <i class="bi bi-shield-check me-1"></i>Safe Browsing Active
+                </span>
+                <span th:unless="${safeBrowsingConfigured}" class="badge text-bg-light text-muted border px-3 py-2"
+                      title="Set SAFE_BROWSING_API_KEY to enable live Google Safe Browsing checks">
+                    <i class="bi bi-shield me-1"></i>Safe Browsing: API Key Not Set
+                </span>
+            </div>
+        </div>
+
+        <!-- Summary Stats -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-lg-3">
+                <div class="stat-card">
+                    <div class="stat-label mb-1">Total Links</div>
+                    <div class="stat-value" th:text="${totalLinks}">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="stat-card">
+                    <div class="stat-label mb-1">Total Clicks</div>
+                    <div class="stat-value" th:text="${totalClicks}">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="stat-card">
+                    <div class="stat-label mb-1">Active Links</div>
+                    <div class="stat-value text-success" th:text="${activeCount}">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="stat-card">
+                    <div class="stat-label mb-1">Protected Links</div>
+                    <div class="stat-value text-primary" th:text="${protectedCount}">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Created Link Banner -->
+        <div th:if="${createdShortUrl}" class="card-modern p-3 p-sm-4 mb-4 border-success-subtle bg-success-subtle">
+            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                <div>
+                    <div class="fw-semibold text-success mb-1">
+                        <i class="bi bi-check-circle-fill me-1"></i>Your short link is ready!
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a th:href="${createdShortUrl}" target="_blank" rel="noopener"
+                           class="short-link-pill fs-6" th:text="${createdShortUrl}"></a>
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                th:data-copy="${createdShortUrl}"
+                                onclick="copyText(this.dataset.copy, this)">
+                            <i class="bi bi-clipboard"></i> Copy
+                        </button>
+                        <a th:href="@{/qr/{code}/download(code=${createdShortCode})}"
+                           class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-download me-1"></i>Download QR
+                        </a>
+                        <a th:href="@{/links/{code}/analytics(code=${createdShortCode})}"
+                           class="btn btn-outline-dark btn-sm">
+                            <i class="bi bi-bar-chart me-1"></i>Analytics
+                        </a>
+                    </div>
+                </div>
+                <div class="qr-preview-box flex-shrink-0">
+                    <img th:src="@{/qr/{code}(code=${createdShortCode}, size=120)}"
+                         alt="QR Code" width="100" height="100">
+                </div>
+            </div>
+        </div>
+
+        <!-- Generic Alerts -->
+        <div th:if="${successMessage != null and createdShortUrl == null}"
+             class="alert alert-success alert-dismissible fade show" role="alert">
+            <span th:text="${successMessage}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            <span th:text="${errorMessage}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+
+        <!-- Create Link Form -->
+        <div class="card-modern p-4 mb-4">
+            <h2 class="h5 fw-semibold mb-3">
+                <i class="bi bi-plus-circle text-primary me-2"></i>Shorten a New URL
+            </h2>
+            <form th:action="@{/links}" th:object="${createUrlRequest}" method="post" novalidate>
+                <div class="row g-3">
+                    <div class="col-lg-8">
+                        <label for="originalUrl" class="form-label small fw-medium">Destination URL *</label>
+                        <input type="url" id="originalUrl" th:field="*{originalUrl}"
+                               class="form-control" th:classappend="${#fields.hasErrors('originalUrl')} ? 'is-invalid'"
+                               placeholder="https://example.com/very/long/article/path" required>
+                        <div class="invalid-feedback" th:errors="*{originalUrl}"></div>
+                    </div>
+                    <div class="col-lg-4">
+                        <label for="title" class="form-label small fw-medium">Label / Title (optional)</label>
+                        <input type="text" id="title" th:field="*{title}"
+                               class="form-control" th:classappend="${#fields.hasErrors('title')} ? 'is-invalid'"
+                               placeholder="e.g. Portfolio Site">
+                        <div class="invalid-feedback" th:errors="*{title}"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="customAlias" class="form-label small fw-medium">Custom Alias (optional)</label>
+                        <div class="input-group">
+                            <span class="input-group-text text-muted small">/</span>
+                            <input type="text" id="customAlias" th:field="*{customAlias}"
+                                   class="form-control" th:classappend="${#fields.hasErrors('customAlias')} ? 'is-invalid'"
+                                   placeholder="my-launch-link">
+                            <div class="invalid-feedback" th:errors="*{customAlias}"></div>
+                        </div>
+                        <div class="form-text">Leave blank for an auto Base62 code.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="expiresAt" class="form-label small fw-medium">Expiry Date (optional)</label>
+                        <input type="datetime-local" id="expiresAt" th:field="*{expiresAt}"
+                               class="form-control" th:classappend="${#fields.hasErrors('expiresAt')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{expiresAt}"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="linkPassword" class="form-label small fw-medium">Link Password (optional)</label>
+                        <input type="password" id="linkPassword" th:field="*{password}"
+                               class="form-control" th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"
+                               placeholder="Stored securely as BCrypt hash">
+                        <div class="invalid-feedback" th:errors="*{password}"></div>
+                    </div>
+                    <div class="col-12 d-flex justify-content-end">
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="bi bi-scissors me-1"></i>Shorten URL
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Links Table -->
+        <div class="card-modern overflow-hidden">
+            <div class="px-4 py-3 border-bottom d-flex justify-content-between align-items-center bg-white">
+                <h2 class="h6 fw-semibold mb-0">Your Short Links</h2>
+                <span class="badge text-bg-light border" th:text="${totalLinks} + ' links'">0 links</span>
+            </div>
+
+            <div th:if="${#lists.isEmpty(links)}" class="text-center py-5 px-3 text-muted">
+                <i class="bi bi-link-45deg display-4 d-block mb-2 opacity-50"></i>
+                <p class="mb-0">No links yet. Paste a URL above to create your first short link.</p>
+            </div>
+
+            <div th:unless="${#lists.isEmpty(links)}" class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small text-muted text-uppercase">
+                    <tr>
+                        <th class="ps-4">Short Link</th>
+                        <th>Destination</th>
+                        <th>Status</th>
+                        <th class="text-center">Clicks</th>
+                        <th>Expires</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="link : ${links}"
+                        th:with="fullUrl=${baseUrl + '/' + link.shortCode}, expired=${link.isExpired(now)}">
+                        <td class="ps-4">
+                            <div class="d-flex align-items-center gap-2">
+                                <a th:href="${fullUrl}" target="_blank" rel="noopener"
+                                   class="short-link-pill" th:text="'/' + ${link.shortCode}"></a>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2"
+                                        title="Copy short URL"
+                                        th:data-copy="${fullUrl}"
+                                        onclick="copyText(this.dataset.copy, this)">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
+                            <div th:if="${link.title}" class="small text-muted mt-1" th:text="${link.title}"></div>
+                        </td>
+                        <td>
+                            <div class="url-truncate small">
+                                <a th:href="${link.originalUrl}" target="_blank" rel="noopener noreferrer"
+                                   class="text-secondary text-decoration-none"
+                                   th:title="${link.originalUrl}"
+                                   th:text="${link.originalUrl}"></a>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <span th:if="${expired}" class="badge text-bg-danger-subtle text-danger border border-danger-subtle">
+                                    Expired
+                                </span>
+                                <span th:unless="${expired}" class="badge text-bg-success-subtle text-success border border-success-subtle">
+                                    Active
+                                </span>
+                                <span th:if="${link.passwordProtected}"
+                                      class="badge text-bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+                                      title="Password protected">
+                                    <i class="bi bi-lock-fill"></i> Locked
+                                </span>
+                                <span th:if="${link.customAlias}"
+                                      class="badge text-bg-light text-muted border">
+                                    Alias
+                                </span>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            <span class="fw-semibold" th:text="${link.clickCount}">0</span>
+                        </td>
+                        <td class="small text-muted">
+                            <span th:if="${link.expiresAt}"
+                                  th:text="${#temporals.format(link.expiresAt, 'MMM dd, yyyy HH:mm')}"></span>
+                            <span th:unless="${link.expiresAt}">Never</span>
+                        </td>
+                        <td class="text-end pe-4">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-secondary"
+                                        title="View QR Code"
+                                        data-bs-toggle="modal" data-bs-target="#qrModal"
+                                        th:data-code="${link.shortCode}"
+                                        th:data-url="${fullUrl}"
+                                        onclick="openQrModal(this.dataset.code, this.dataset.url)">
+                                    <i class="bi bi-qr-code"></i>
+                                </button>
+                                <a th:href="@{/links/{code}/analytics(code=${link.shortCode})}"
+                                   class="btn btn-outline-primary" title="View Analytics">
+                                    <i class="bi bi-bar-chart-line"></i>
+                                </a>
+                                <form th:action="@{/links/{id}/delete(id=${link.id})}" method="post" class="d-inline"
+                                      onsubmit="return confirm('Delete this short link and all its click history?');">
+                                    <button type="submit" class="btn btn-outline-danger rounded-start-0" title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- QR Code Modal -->
+<div class="modal fade" id="qrModal" tabindex="-1" aria-labelledby="qrModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold" id="qrModalLabel">QR Code</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center pt-2 pb-4">
+                <div class="qr-preview-box mb-3">
+                    <img id="qrModalImg" src="" alt="QR Code" width="210" height="210">
+                </div>
+                <div id="qrModalUrl" class="small text-muted text-break mb-3"></div>
+                <a id="qrModalDownload" href="#" class="btn btn-primary w-100">
+                    <i class="bi bi-download me-1"></i>Download PNG
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+    function openQrModal(code, fullUrl) {
+        document.getElementById("qrModalImg").src = "/qr/" + encodeURIComponent(code) + "?size=300";
+        document.getElementById("qrModalUrl").textContent = fullUrl;
+        document.getElementById("qrModalDownload").href = "/qr/" + encodeURIComponent(code) + "/download?size=500";
+    }
+</script>
+</body>
+</html>
