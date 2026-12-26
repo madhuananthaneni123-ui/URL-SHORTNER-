@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Analytics')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="py-4">
+    <div class="container">
+        <div id="analytics-data"
+             th:data-short-code="${link.shortCode}"
+             th:data-days="${selectedDays}"></div>
+
+        <div class="mb-3">
+            <a th:href="@{/dashboard}" class="text-decoration-none small text-muted">
+                <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+            </a>
+        </div>
+
+        <!-- Link Header Card -->
+        <div class="card-modern p-4 mb-4">
+            <div class="row align-items-center g-4">
+                <div class="col-md-9">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <a th:href="${fullShortUrl}" target="_blank" rel="noopener"
+                           class="short-link-pill fs-5" th:text="${fullShortUrl}"></a>
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                th:data-copy="${fullShortUrl}"
+                                onclick="copyText(this.dataset.copy, this)">
+                            <i class="bi bi-clipboard"></i> Copy
+                        </button>
+                        <span th:if="${isExpired}" class="badge text-bg-danger-subtle text-danger border border-danger-subtle">
+                            Expired
+                        </span>
+                        <span th:unless="${isExpired}" class="badge text-bg-success-subtle text-success border border-success-subtle">
+                            Active
+                        </span>
+                        <span th:if="${link.passwordProtected}"
+                              class="badge text-bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                            <i class="bi bi-lock-fill me-1"></i>Password Protected
+                        </span>
+                    </div>
+                    <h1 class="h5 fw-semibold mb-1" th:text="${link.title != null ? link.title : 'Link Analytics'}"></h1>
+                    <div class="small text-muted text-break mb-3">
+                        Destination:
+                        <a th:href="${link.originalUrl}" target="_blank" rel="noopener noreferrer"
+                           th:text="${link.originalUrl}"></a>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-4">
+                        <div>
+                            <div class="stat-label">Total Clicks</div>
+                            <div class="stat-value" th:text="${analytics.totalClicks}">0</div>
+                        </div>
+                        <div th:if="${link.expiresAt}">
+                            <div class="stat-label">Expires</div>
+                            <div class="fw-medium" th:text="${#temporals.format(link.expiresAt, 'MMM dd, yyyy HH:mm')}"></div>
+                        </div>
+                        <div class="ms-md-auto">
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Time range">
+                                <a th:href="@{/links/{c}/analytics(c=${link.shortCode}, days=7)}"
+                                   class="btn" th:classappend="${selectedDays == 7} ? 'btn-primary' : 'btn-outline-secondary'">7d</a>
+                                <a th:href="@{/links/{c}/analytics(c=${link.shortCode}, days=14)}"
+                                   class="btn" th:classappend="${selectedDays == 14} ? 'btn-primary' : 'btn-outline-secondary'">14d</a>
+                                <a th:href="@{/links/{c}/analytics(c=${link.shortCode}, days=30)}"
+                                   class="btn" th:classappend="${selectedDays == 30} ? 'btn-primary' : 'btn-outline-secondary'">30d</a>
+                                <a th:href="@{/links/{c}/analytics(c=${link.shortCode}, days=90)}"
+                                   class="btn" th:classappend="${selectedDays == 90} ? 'btn-primary' : 'btn-outline-secondary'">90d</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 text-md-end text-center">
+                    <div class="qr-preview-box mb-2">
+                        <img th:src="@{/qr/{code}(code=${link.shortCode}, size=140)}"
+                             alt="QR Code" width="120" height="120">
+                    </div>
+                    <div>
+                        <a th:href="@{/qr/{code}/download(code=${link.shortCode}, size=500)}"
+                           class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-download me-1"></i>Download QR
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="card-modern p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-semibold mb-0">Clicks Over Time</h2>
+                <span class="small text-muted" th:text="'Last ' + ${selectedDays} + ' days'"></span>
+            </div>
+            <div class="chart-container">
+                <canvas id="clicksByDateChart"></canvas>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-lg-5">
+                <div class="card-modern p-4 h-100">
+                    <h2 class="h6 fw-semibold mb-3">Clicks by Device</h2>
+                    <div class="chart-container">
+                        <canvas id="clicksByDeviceChart"></canvas>
+                        <div id="deviceEmptyState" class="d-none text-center text-muted pt-5">
+                            <i class="bi bi-laptop display-6 d-block mb-2 opacity-50"></i>
+                            <span class="small">No device data yet.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="card-modern p-4 h-100">
+                    <h2 class="h6 fw-semibold mb-3">Clicks by Country</h2>
+                    <div class="chart-container">
+                        <canvas id="clicksByCountryChart"></canvas>
+                        <div id="countryEmptyState" class="d-none text-center text-muted pt-5">
+                            <i class="bi bi-globe2 display-6 d-block mb-2 opacity-50"></i>
+                            <span class="small">No country data yet.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Clicks -->
+        <div class="card-modern overflow-hidden">
+            <div class="px-4 py-3 border-bottom bg-white">
+                <h2 class="h6 fw-semibold mb-0">Recent Click Activity</h2>
+            </div>
+            <div th:if="${#lists.isEmpty(analytics.recentClicks)}" class="text-center py-4 text-muted small">
+                Share your short link or QR code to start recording clicks.
+            </div>
+            <div th:unless="${#lists.isEmpty(analytics.recentClicks)}" class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light small text-muted text-uppercase">
+                    <tr>
+                        <th class="ps-4">Timestamp (UTC)</th>
+                        <th>Country</th>
+                        <th>Device</th>
+                        <th>Browser</th>
+                        <th>OS</th>
+                        <th class="pe-4">Referrer</th>
+                    </tr>
+                    </thead>
+                    <tbody class="small">
+                    <tr th:each="click : ${analytics.recentClicks}">
+                        <td class="ps-4 text-nowrap" th:text="${click.clickedAt}"></td>
+                        <td th:text="${click.country}"></td>
+                        <td><span class="badge text-bg-light border" th:text="${click.deviceType}"></span></td>
+                        <td th:text="${click.browser}"></td>
+                        <td th:text="${click.os}"></td>
+                        <td class="pe-4 url-truncate text-muted" th:text="${click.referer}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
