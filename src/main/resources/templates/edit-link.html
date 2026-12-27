@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Edit Link')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<main class="py-4">
+    <div class="container">
+        <div class="mb-3">
+            <a th:href="@{/dashboard}" class="text-decoration-none small text-muted">
+                <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+            </a>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card-modern p-4">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <h1 class="h4 fw-bold mb-0">
+                            <i class="bi bi-pencil-square text-primary me-2"></i>Edit Short Link
+                        </h1>
+                        <a th:href="${fullShortUrl}" target="_blank" rel="noopener"
+                           class="short-link-pill" th:text="'/' + ${link.shortCode}"></a>
+                    </div>
+
+                    <div th:if="${errorMessage}" class="alert alert-danger small" th:text="${errorMessage}"></div>
+
+                    <form th:action="@{/links/{id}/edit(id=${link.id})}"
+                          th:object="${updateUrlRequest}" method="post" novalidate>
+                        <div class="mb-3">
+                            <label for="originalUrl" class="form-label small fw-medium">Destination URL *</label>
+                            <input type="url" id="originalUrl" th:field="*{originalUrl}"
+                                   class="form-control" th:classappend="${#fields.hasErrors('originalUrl')} ? 'is-invalid'"
+                                   required>
+                            <div class="invalid-feedback" th:errors="*{originalUrl}"></div>
+                            <div class="form-text">Changing the destination URL re-runs URL validation and Safe Browsing checks.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="title" class="form-label small fw-medium">Label / Title (optional)</label>
+                            <input type="text" id="title" th:field="*{title}"
+                                   class="form-control" th:classappend="${#fields.hasErrors('title')} ? 'is-invalid'"
+                                   placeholder="e.g. Portfolio Site">
+                            <div class="invalid-feedback" th:errors="*{title}"></div>
+                        </div>
+
+                        <div class="mb-3 p-3 rounded-3 bg-light border">
+                            <label for="expiresAt" class="form-label small fw-medium">Expiry Date (optional)</label>
+                            <input type="datetime-local" id="expiresAt" th:field="*{expiresAt}"
+                                   class="form-control" th:classappend="${#fields.hasErrors('expiresAt')} ? 'is-invalid'">
+                            <div class="invalid-feedback" th:errors="*{expiresAt}"></div>
+                            <div class="form-check mt-2" th:if="${link.expiresAt != null}">
+                                <input class="form-check-input" type="checkbox" id="clearExpiry" th:field="*{clearExpiry}">
+                                <label class="form-check-label small" for="clearExpiry">
+                                    Remove expiry date (make link never expire)
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="mb-4 p-3 rounded-3 bg-light border">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <label for="newPassword" class="form-label small fw-medium mb-0">
+                                    <span th:if="${link.passwordProtected}">Change Link Password</span>
+                                    <span th:unless="${link.passwordProtected}">Add Link Password (optional)</span>
+                                </label>
+                                <span th:if="${link.passwordProtected}"
+                                      class="badge text-bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                    <i class="bi bi-lock-fill me-1"></i>Currently locked
+                                </span>
+                            </div>
+                            <input type="password" id="newPassword" th:field="*{newPassword}"
+                                   class="form-control" th:classappend="${#fields.hasErrors('newPassword')} ? 'is-invalid'"
+                                   placeholder="Leave blank to keep current setting">
+                            <div class="invalid-feedback" th:errors="*{newPassword}"></div>
+                            <div class="form-check mt-2" th:if="${link.passwordProtected}">
+                                <input class="form-check-input" type="checkbox" id="removePassword" th:field="*{removePassword}">
+                                <label class="form-check-label small" for="removePassword">
+                                    Remove password protection (make link public)
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a th:href="@{/dashboard}" class="btn btn-outline-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bi bi-check2 me-1"></i>Save Changes
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card-modern p-4 text-center">
+                    <h2 class="h6 fw-semibold mb-3">Link Snapshot</h2>
+                    <div class="qr-preview-box mb-3">
+                        <img th:src="@{/qr/{code}(code=${link.shortCode}, size=180)}"
+                             alt="QR Code" width="160" height="160">
+                    </div>
+                    <div class="small text-muted text-break mb-3" th:text="${fullShortUrl}"></div>
+                    <div class="d-flex justify-content-center gap-2 mb-3">
+                        <span th:if="${isExpired}" class="badge text-bg-danger-subtle text-danger border border-danger-subtle">Expired</span>
+                        <span th:unless="${isExpired}" class="badge text-bg-success-subtle text-success border border-success-subtle">Active</span>
+                        <span class="badge text-bg-light border" th:text="${link.clickCount} + ' clicks'">0 clicks</span>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <a th:href="@{/qr/{code}/download(code=${link.shortCode}, size=500)}"
+                           class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-download me-1"></i>Download QR PNG
+                        </a>
+                        <a th:href="@{/links/{code}/analytics(code=${link.shortCode})}"
+                           class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-bar-chart-line me-1"></i>View Analytics
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

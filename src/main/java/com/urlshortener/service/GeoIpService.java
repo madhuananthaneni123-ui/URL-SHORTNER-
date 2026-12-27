@@ -47,6 +47,10 @@ public class GeoIpService {
         }
     }
 
+    public boolean isConfigured() {
+        return databaseReader != null;
+    }
+
     public String resolveCountry(String ipAddress) {
         if (ipAddress == null || ipAddress.isBlank()) {
             return "Unknown";

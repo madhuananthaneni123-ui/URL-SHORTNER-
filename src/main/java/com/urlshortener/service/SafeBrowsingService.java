@@ -39,6 +39,11 @@ public class SafeBrowsingService {
         this.objectMapper = JsonMapper.builder().build();
     }
 
+    public boolean isConfigured() {
+        AppProperties.SafeBrowsing config = appProperties.getSafeBrowsing();
+        return config.isEnabled() && config.getApiKey() != null && !config.getApiKey().isBlank();
+    }
+
     public void assertUrlIsSafe(String url) {
         AppProperties.SafeBrowsing config = appProperties.getSafeBrowsing();
         if (!config.isEnabled()) {

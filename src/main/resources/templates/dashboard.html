@@ -10,15 +10,29 @@
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
             <div>
                 <h1 class="h3 fw-bold mb-1">Dashboard</h1>
-                <p class="text-muted small mb-0">Create, protect, share, and analyze your shortened links.</p>
+                <p class="text-muted small mb-0">
+                    Create, edit, protect, and analyze your shortened links.
+                    Base URL: <code th:text="${baseUrl}">http://localhost:8089</code>
+                </p>
             </div>
-            <div>
-                <span th:if="${safeBrowsingConfigured}" class="badge text-bg-success-subtle text-success border border-success-subtle px-3 py-2">
+            <div class="d-flex flex-wrap gap-2">
+                <span th:if="${safeBrowsingConfigured}"
+                      class="badge text-bg-success-subtle text-success border border-success-subtle px-3 py-2">
                     <i class="bi bi-shield-check me-1"></i>Safe Browsing Active
                 </span>
-                <span th:unless="${safeBrowsingConfigured}" class="badge text-bg-light text-muted border px-3 py-2"
-                      title="Set SAFE_BROWSING_API_KEY to enable live Google Safe Browsing checks">
-                    <i class="bi bi-shield me-1"></i>Safe Browsing: API Key Not Set
+                <span th:unless="${safeBrowsingConfigured}"
+                      class="badge text-bg-light text-muted border px-3 py-2"
+                      title="See SETUP_INTEGRATIONS.md to set SAFE_BROWSING_API_KEY">
+                    <i class="bi bi-shield me-1"></i>Safe Browsing: Not Set
+                </span>
+                <span th:if="${geoIpConfigured}"
+                      class="badge text-bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                    <i class="bi bi-globe2 me-1"></i>GeoLite2 Active
+                </span>
+                <span th:unless="${geoIpConfigured}"
+                      class="badge text-bg-light text-muted border px-3 py-2"
+                      title="See SETUP_INTEGRATIONS.md to set GEOIP_DB_PATH">
+                    <i class="bi bi-globe2 me-1"></i>GeoLite2: Not Set
                 </span>
             </div>
         </div>
@@ -149,16 +163,38 @@
             </form>
         </div>
 
-        <!-- Links Table -->
+        <!-- Links Table + Search/Filter/Pagination -->
         <div class="card-modern overflow-hidden">
-            <div class="px-4 py-3 border-bottom d-flex justify-content-between align-items-center bg-white">
-                <h2 class="h6 fw-semibold mb-0">Your Short Links</h2>
-                <span class="badge text-bg-light border" th:text="${totalLinks} + ' links'">0 links</span>
+            <div class="px-4 py-3 border-bottom bg-white">
+                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <h2 class="h6 fw-semibold mb-0">Your Short Links</h2>
+                        <span class="badge text-bg-light border"
+                              th:text="${filteredCount} + ' of ' + ${totalLinks}">0 of 0</span>
+                    </div>
+                    <form th:action="@{/dashboard}" method="get" class="d-flex flex-wrap gap-2">
+                        <input type="text" name="q" class="form-control form-control-sm" style="min-width: 220px;"
+                               placeholder="Search code, title, or URL..." th:value="${searchQuery}">
+                        <select name="status" class="form-select form-select-sm" style="width: auto;">
+                            <option value="all" th:selected="${filterStatus == 'all'}">All statuses</option>
+                            <option value="active" th:selected="${filterStatus == 'active'}">Active</option>
+                            <option value="expired" th:selected="${filterStatus == 'expired'}">Expired</option>
+                            <option value="locked" th:selected="${filterStatus == 'locked'}">Password locked</option>
+                            <option value="alias" th:selected="${filterStatus == 'alias'}">Custom aliases</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm px-3">
+                            <i class="bi bi-search me-1"></i>Filter
+                        </button>
+                        <a th:if="${!#strings.isEmpty(searchQuery) or filterStatus != 'all'}"
+                           th:href="@{/dashboard}" class="btn btn-outline-secondary btn-sm">Clear</a>
+                    </form>
+                </div>
             </div>
 
             <div th:if="${#lists.isEmpty(links)}" class="text-center py-5 px-3 text-muted">
                 <i class="bi bi-link-45deg display-4 d-block mb-2 opacity-50"></i>
-                <p class="mb-0">No links yet. Paste a URL above to create your first short link.</p>
+                <p th:if="${totalLinks == 0}" class="mb-0">No links yet. Paste a URL above to create your first short link.</p>
+                <p th:unless="${totalLinks == 0}" class="mb-0">No links match your search or filter. Try clearing the filter.</p>
             </div>
 
             <div th:unless="${#lists.isEmpty(links)}" class="table-responsive">
@@ -234,6 +270,10 @@
                                         onclick="openQrModal(this.dataset.code, this.dataset.url)">
                                     <i class="bi bi-qr-code"></i>
                                 </button>
+                                <a th:href="@{/links/{id}/edit(id=${link.id})}"
+                                   class="btn btn-outline-secondary" title="Edit Link">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
                                 <a th:href="@{/links/{code}/analytics(code=${link.shortCode})}"
                                    class="btn btn-outline-primary" title="View Analytics">
                                     <i class="bi bi-bar-chart-line"></i>
@@ -249,6 +289,31 @@
                     </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <!-- Pagination -->
+            <div th:if="${linkPage.totalPages > 1}" class="px-4 py-3 border-top bg-white d-flex justify-content-between align-items-center">
+                <div class="small text-muted"
+                     th:text="'Page ' + (${linkPage.number + 1}) + ' of ' + ${linkPage.totalPages}"></div>
+                <nav aria-label="Links pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item" th:classappend="${linkPage.first} ? 'disabled'">
+                            <a class="page-link"
+                               th:href="@{/dashboard(q=${searchQuery}, status=${filterStatus}, page=${linkPage.number - 1})}">Previous</a>
+                        </li>
+                        <li class="page-item"
+                            th:each="p : ${#numbers.sequence(0, linkPage.totalPages - 1)}"
+                            th:classappend="${p == linkPage.number} ? 'active'">
+                            <a class="page-link"
+                               th:href="@{/dashboard(q=${searchQuery}, status=${filterStatus}, page=${p})}"
+                               th:text="${p + 1}">1</a>
+                        </li>
+                        <li class="page-item" th:classappend="${linkPage.last} ? 'disabled'">
+                            <a class="page-link"
+                               th:href="@{/dashboard(q=${searchQuery}, status=${filterStatus}, page=${linkPage.number + 1})}">Next</a>
+                        </li>
+                    </ul>
+                </nav>
             </div>
         </div>
     </div>

@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+target/
+*.mmdb
+*.log
+.idea/
+.vscode/
+README.md
+SETUP_INTEGRATIONS.md
+scripts/
+sql/

@@ -2,6 +2,7 @@ package com.urlshortener.service;
 
 import com.urlshortener.config.AppProperties;
 import com.urlshortener.dto.CreateUrlRequest;
+import com.urlshortener.dto.UpdateUrlRequest;
 import com.urlshortener.entity.ShortUrl;
 import com.urlshortener.entity.User;
 import com.urlshortener.exception.AliasAlreadyExistsException;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -20,6 +22,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -45,14 +48,14 @@ class ShortUrlServiceTest {
         passwordEncoder = new BCryptPasswordEncoder();
         fixedClock = Clock.fixed(Instant.parse("2026-12-26T10:00:00Z"), ZoneOffset.UTC);
         AppProperties props = new AppProperties();
-        props.setBaseUrl("http://localhost:8080");
+        props.setBaseUrl("http://localhost:8089");
         service = new ShortUrlService(
                 shortUrlRepository,
                 new Base62Encoder(),
                 new UrlValidationService(),
                 safeBrowsingService,
                 passwordEncoder,
-                props,
+                new BaseUrlResolver(props),
                 fixedClock
         );
         owner = new User("alice", "alice@example.com", "hashed");
@@ -79,6 +82,69 @@ class ShortUrlServiceTest {
         assertTrue(service.verifyPassword(result, "secret123"));
         assertFalse(service.verifyPassword(result, "wrong"));
         verify(safeBrowsingService).assertUrlIsSafe("https://spring.io/projects/spring-boot");
+    }
+
+    @Test
+    void updatesDestinationTitleExpiryAndPassword() {
+        ShortUrl existing = new ShortUrl();
+        existing.setId(10L);
+        existing.setShortCode("my-link");
+        existing.setOriginalUrl("https://old.example.com");
+        existing.setOwner(owner);
+        existing.setPasswordHash(passwordEncoder.encode("oldpass"));
+        existing.setExpiresAt(LocalDateTime.of(2027, 1, 10, 0, 0));
+
+        when(shortUrlRepository.findByIdAndOwner(10L, owner)).thenReturn(Optional.of(existing));
+        when(shortUrlRepository.save(any(ShortUrl.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateUrlRequest update = new UpdateUrlRequest();
+        update.setOriginalUrl("https://new.example.com/page");
+        update.setTitle("Updated Title");
+        update.setClearExpiry(true);
+        update.setRemovePassword(true);
+
+        ShortUrl result = service.updateOwnedUrl(10L, update, owner);
+
+        assertEquals("https://new.example.com/page", result.getOriginalUrl());
+        assertEquals("Updated Title", result.getTitle());
+        assertNull(result.getExpiresAt());
+        assertFalse(result.isPasswordProtected());
+        verify(safeBrowsingService).assertUrlIsSafe("https://new.example.com/page");
+    }
+
+    @Test
+    void filtersBySearchQueryAndStatusWithPagination() {
+        ShortUrl active = new ShortUrl();
+        active.setShortCode("alpha");
+        active.setTitle("Spring Docs");
+        active.setOriginalUrl("https://spring.io");
+
+        ShortUrl expired = new ShortUrl();
+        expired.setShortCode("beta");
+        expired.setTitle("Old Promo");
+        expired.setOriginalUrl("https://promo.example.com");
+        expired.setExpiresAt(LocalDateTime.of(2026, 12, 20, 0, 0));
+
+        ShortUrl locked = new ShortUrl();
+        locked.setShortCode("gamma");
+        locked.setTitle("Secret Deck");
+        locked.setOriginalUrl("https://docs.example.com/deck");
+        locked.setPasswordHash("hashed");
+        locked.setCustomAlias(true);
+
+        List<ShortUrl> all = List.of(active, expired, locked);
+
+        Page<ShortUrl> byQuery = service.filterUserUrls(all, "spring", "all", 0, 10);
+        assertEquals(1, byQuery.getTotalElements());
+        assertEquals("alpha", byQuery.getContent().get(0).getShortCode());
+
+        Page<ShortUrl> expiredOnly = service.filterUserUrls(all, "", "expired", 0, 10);
+        assertEquals(1, expiredOnly.getTotalElements());
+        assertEquals("beta", expiredOnly.getContent().get(0).getShortCode());
+
+        Page<ShortUrl> lockedOnly = service.filterUserUrls(all, "", "locked", 0, 10);
+        assertEquals(1, lockedOnly.getTotalElements());
+        assertEquals("gamma", lockedOnly.getContent().get(0).getShortCode());
     }
 
     @Test

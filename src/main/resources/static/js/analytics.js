@@ -28,7 +28,8 @@ document.addEventListener("DOMContentLoaded", () => {
         .then((analytics) => {
             renderDateChart(analytics.clicksByDate);
             renderDeviceChart(analytics.clicksByDevice, palette);
-            renderCountryChart(analytics.clicksByCountry, palette);
+            renderHorizontalBarChart("clicksByCountryChart", "countryEmptyState", analytics.clicksByCountry, palette);
+            renderHorizontalBarChart("topReferrersChart", "referrerEmptyState", analytics.topReferrers, palette);
         })
         .catch((err) => {
             console.error("Analytics chart error:", err);
@@ -109,9 +110,9 @@ function renderDeviceChart(series, palette) {
     });
 }
 
-function renderCountryChart(series, palette) {
-    const canvas = document.getElementById("clicksByCountryChart");
-    const emptyMsg = document.getElementById("countryEmptyState");
+function renderHorizontalBarChart(canvasId, emptyId, series, palette) {
+    const canvas = document.getElementById(canvasId);
+    const emptyMsg = document.getElementById(emptyId);
     if (!canvas || !series || series.labels.length === 0) {
         if (canvas) canvas.classList.add("d-none");
         if (emptyMsg) emptyMsg.classList.remove("d-none");
